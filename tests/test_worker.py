@@ -67,7 +67,7 @@ def test_concurrent_wav_publication_preserves_winning_file(project):
 def test_read_only_analysis_and_occupied_score(project):
     body = b'[gd_resource type="AudioStreamInteractive" format=3]\n[resource]\n'
     original = hashlib.sha256((project / "source.wav").read_bytes()).digest()
-    result = call(project, "wav_loop_find", source_path="res://source.wav")
+    result = call(project, "wav_loop_find", source_path="res://source.wav", max_candidates=3.0)
     assert "data" in result, result
     assert result["data"]["candidates"] == []
     assert hashlib.sha256((project / "source.wav").read_bytes()).digest() == original

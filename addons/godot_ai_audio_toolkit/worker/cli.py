@@ -47,6 +47,10 @@ def dispatch(request: dict) -> dict:
             )
             if k in params
         }
+        # Godot's JSON parser carries integer-valued numbers as floats.
+        count = options.get("max_candidates")
+        if isinstance(count, float) and count.is_integer():
+            options["max_candidates"] = int(count)
         with read_asset(root, source) as stream:
             return {
                 "source_path": params["source_path"],
