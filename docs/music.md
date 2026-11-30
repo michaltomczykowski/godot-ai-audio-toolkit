@@ -186,3 +186,12 @@ func enter_combat() -> void:
 		if playback != null:
 			playback.switch_to_clip_by_name(&"combat")
 ```
+
+## Run the music acceptance tests
+
+Install the test dependencies with `python -m pip install godot-ai==4.4.2 pytest pytest-asyncio psutil`.
+Set `GODOT_BIN` to the Godot 4.7+ executable and `GODOT_AI_PLUGIN_ZIP` to the released
+Godot AI plugin ZIP. To verify a packaged toolkit, also set `AUDIO_TOOLKIT_ZIP` to its
+install ZIP. Run `python -m pytest -sv tests/music` from the repository root.
+The tests create temporary projects and editor profiles, reopen saved scores,
+and check the stereo mixer output from real preview players.

@@ -51,7 +51,7 @@ func wav_loop_find(params: Dictionary, ctx: McpCallContext) -> Dictionary:
 	return {"_deferred": true}
 
 
-func _complete(op: String, params: Dictionary, ctx: McpCallContext) -> void:
+static func _complete(op: String, params: Dictionary, ctx: McpCallContext) -> void:
 	var result: Dictionary = await Worker.request(op, params, ctx)
 	if op == "wav_clip" and result.has("data"):
 		EditorInterface.get_resource_filesystem().update_file(result.data.path)

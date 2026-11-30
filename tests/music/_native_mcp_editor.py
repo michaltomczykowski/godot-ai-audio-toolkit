@@ -16,10 +16,10 @@ import pytest
 import uvicorn
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
-
 from godot_ai.asgi import hardened_uvicorn_config
 from godot_ai.server import create_server
 from godot_ai.transport.capability import generate_capabilities
+
 from ._release_fixture import isolate_capability_directory
 
 
@@ -44,7 +44,10 @@ async def _backend():
         ws.bind(("127.0.0.1", 0))
         http_port, ws_port = http.getsockname()[1], ws.getsockname()[1]
         app = create_server(
-            capabilities=capabilities, http_port=http_port, ws_port=ws_port, ws_socket=ws
+            capabilities=capabilities,
+            http_port=http_port,
+            ws_port=ws_port,
+            ws_socket=ws,
         )
         server = uvicorn.Server(
             uvicorn.Config(
@@ -116,10 +119,39 @@ def _stop_owned_processes(owned) -> None:
     assert not survivors, survivors
 
 
+async def _import_project(godot: str, project: Path, log: Path) -> None:
+    """Finish a clean install's class scan before measuring MCP connection time."""
+    if (project / ".godot/global_script_class_cache.cfg").is_file():
+        return
+    with log.open("w", encoding="utf-8") as output:
+        process = await asyncio.to_thread(
+            subprocess.Popen,
+            [godot, "--headless", "--path", str(project), "--import"],
+            stdout=output,
+            stderr=subprocess.STDOUT,
+        )
+        launcher = psutil.Process(process.pid)
+        owned = {launcher}
+        try:
+            async with asyncio.timeout(300):
+                while process.poll() is None:
+                    with suppress(psutil.NoSuchProcess):
+                        owned.update(launcher.children(recursive=True))
+                    await asyncio.sleep(0.2)
+            assert process.returncode == 0, log.read_text(
+                encoding="utf-8", errors="replace"
+            )
+        finally:
+            await asyncio.to_thread(_stop_owned_processes, owned)
+            await asyncio.to_thread(process.wait, 5)
+
+
 @asynccontextmanager
 async def _editor(client, godot: str, project: Path, log: Path):
+    await _import_project(godot, project, log.with_suffix(".import.log"))
     with log.open("w", encoding="utf-8") as output:
-        process = subprocess.Popen(
+        process = await asyncio.to_thread(
+            subprocess.Popen,
             [godot, "--headless", "--editor", "--path", str(project)],
             stdout=output,
             stderr=subprocess.STDOUT,
@@ -133,29 +165,41 @@ async def _editor(client, godot: str, project: Path, log: Path):
                         assert process.poll() is None, "Godot exited before connecting"
                         with suppress(psutil.NoSuchProcess):
                             owned.update(launcher.children(recursive=True))
-                        sessions = (await client.call_tool("session_manage", {"op": "list"})).data
+                        sessions = (
+                            await client.call_tool("session_manage", {"op": "list"})
+                        ).data
                         if sessions["sessions"]:
                             (session,) = sessions["sessions"]
-                            assert Path(session["project_path"]).resolve() == project.resolve(), (
-                                session
-                            )
+                            assert (
+                                Path(session["project_path"]).resolve()
+                                == project.resolve()
+                            ), session
                             identity = psutil.Process(session["editor_pid"])
-                            assert identity in owned or launcher in identity.parents(), session
+                            assert (
+                                identity in owned or launcher in identity.parents()
+                            ), session
                             owned.add(identity)
                             if session["readiness"] in {"ready", "no_scene"}:
                                 break
                         await asyncio.sleep(0.2)
             except (AssertionError, TimeoutError) as exc:
-                raise AssertionError(log.read_text(encoding="utf-8", errors="replace")) from exc
+                raise AssertionError(
+                    log.read_text(encoding="utf-8", errors="replace")
+                ) from exc
 
             async def tool(name, /, **arguments):
                 assert process.poll() is None and identity.is_running(), log
-                if name == "audio_manage" and arguments["op"].startswith("interactive_"):
+                if name == "audio_manage" and arguments["op"].startswith(
+                    "interactive_"
+                ):
                     operation = arguments["op"].removeprefix("interactive_")
                     name = "custom_manage"
                     arguments = {
                         "op": "invoke",
-                        "params": {"tool_name": f"audio_music_{operation}", "params": arguments["params"]},
+                        "params": {
+                            "tool_name": f"audio_music_{operation}",
+                            "params": arguments["params"],
+                        },
                     }
                 result = await client.call_tool(
                     name, {**arguments, "session_id": session["session_id"]}
