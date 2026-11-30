@@ -16,7 +16,7 @@ def build():
     archive = out / "godot-ai-audio-toolkit.zip"
     tracked = (
         subprocess.check_output(
-            ["git", "ls-files", "-z", "--", ADDON.as_posix()], cwd=ROOT
+            ["git", "ls-tree", "-r", "--name-only", "-z", "HEAD", "--", ADDON.as_posix()], cwd=ROOT
         )
         .decode("utf8")
         .split("\0")
@@ -31,7 +31,7 @@ def build():
             entry = ZipInfo(target.as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
             entry.external_attr = 0o100644 << 16
             package.writestr(
-                entry, (ROOT / source).read_bytes(), compress_type=ZIP_DEFLATED
+                entry, subprocess.check_output(["git", "cat-file", "blob", f"HEAD:{source.as_posix()}"], cwd=ROOT), compress_type=ZIP_DEFLATED
             )
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.with_suffix(".zip.sha256").write_text(
