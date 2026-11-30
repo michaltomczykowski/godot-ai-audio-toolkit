@@ -50,6 +50,7 @@ def main():
         )
     scratch = Path(tempfile.mkdtemp(prefix="audio-toolkit-test-"))
     print("Evidence directory", scratch, flush=True)
+    scratch = scratch.resolve()
     project = scratch / "project"
     project.mkdir()
     for artifact in (args.core_zip, args.addon_zip):
@@ -181,6 +182,8 @@ def main():
                     break
             time.sleep(0.5)
         else:
+            print("Expected editor", editor.pid, project, "reported sessions", call("session_manage", {"op": "list"}), flush=True)
+            print((scratch / "editor.log").read_text(encoding="utf8", errors="replace")[-2200:], flush=True)
             raise TimeoutError("Could not verify editor PID, path, and readiness")
 
         def pinned(name, params):
