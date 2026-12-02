@@ -206,6 +206,22 @@ async def _editor(client, godot: str, project: Path, log: Path):
                 )
                 return result.data
 
+            # The core announces editor readiness before third-party tools
+            # finish registering and their catalog reaches this session.
+            expected = {
+                "wav_clip",
+                "wav_loop_find",
+                "audio_music_create",
+                "audio_music_get",
+                "audio_music_switch",
+            }
+            async with asyncio.timeout(30):
+                while True:
+                    catalog = await tool("custom_manage", op="list")
+                    if expected <= {entry["name"] for entry in catalog["tools"]}:
+                        break
+                    await asyncio.sleep(0.1)
+
             yield tool, session
             assert (await tool("editor_manage", op="quit"))["status"] == "quitting"
             assert await asyncio.to_thread(process.wait, 15) == 0

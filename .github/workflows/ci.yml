@@ -5,6 +5,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release whose ZIP and checksum should be verified
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -44,4 +49,4 @@ jobs:
       - run: python tools/package.py
       - run: python tools/ci_install.py
         env:
-          AUDIO_TOOLKIT_RELEASE_TAG: ${{ github.event.release.tag_name }}
+          AUDIO_TOOLKIT_RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
