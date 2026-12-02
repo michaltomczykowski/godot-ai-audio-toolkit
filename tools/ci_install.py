@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from urllib.request import urlopen
+from urllib.parse import quote
 from zipfile import ZipFile
 
 
@@ -38,6 +39,31 @@ def main():
     asset, binary, digest = ENGINE[sys.platform]
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp)
+        addon = ROOT / "dist/godot-ai-audio-toolkit.zip"
+        release_tag = os.environ.get("AUDIO_TOOLKIT_RELEASE_TAG")
+        if release_tag:
+            base_url = (
+                "https://github.com/michaltomczykowski/godot-ai-audio-toolkit/"
+                f"releases/download/{quote(release_tag, safe='')}/"
+            )
+            with urlopen(base_url + addon.name + ".sha256", timeout=90) as response:
+                checksum, filename = response.read(256).decode("ascii").split()
+            if filename != addon.name:
+                raise ValueError(f"Unexpected filename in release checksum: {filename}")
+            published = dest / filename
+            download(base_url + filename, published, checksum)
+            with ZipFile(addon) as built, ZipFile(published) as public:
+                if built.namelist() != public.namelist() or any(
+                    built.read(name) != public.read(name) for name in built.namelist()
+                ):
+                    raise ValueError(
+                        "Published ZIP differs from the tagged addon files"
+                    )
+            addon = published
+            print(
+                f"Testing downloaded {release_tag} {filename} SHA-256 {checksum}",
+                flush=True,
+            )
         archive = dest / asset
         download(
             "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/"
@@ -70,20 +96,20 @@ def main():
             "--core-src",
             str(ROOT / "_core"),
             "--addon-zip",
-            str(ROOT / "dist/godot-ai-audio-toolkit.zip"),
+            str(addon),
         ]
         env = {
             **os.environ,
             "GODOT_BIN": str(dest / binary),
             "GODOT_AI_PLUGIN_ZIP": str(core),
-            "AUDIO_TOOLKIT_ZIP": str(ROOT / "dist/godot-ai-audio-toolkit.zip"),
+            "AUDIO_TOOLKIT_ZIP": str(addon),
         }
         subprocess.run(
             [
                 sys.executable,
                 "-m",
                 "pytest",
-                "-v",
+                "-sv",
                 "--asyncio-mode=auto",
                 "tests/music",
             ],

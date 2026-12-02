@@ -53,10 +53,25 @@ func wav_loop_find(params: Dictionary, ctx: McpCallContext) -> Dictionary:
 
 static func _complete(op: String, params: Dictionary, ctx: McpCallContext) -> void:
 	var result: Dictionary = await Worker.request(op, params, ctx)
-	if op == "wav_clip" and result.has("data"):
-		EditorInterface.get_resource_filesystem().update_file(result.data.path)
+	if result.has("data"):
+		# Godot's JSON parser reads worker numbers as floats. Restore PCM indices
+		# and counts before they reach clients that use them for sample indexing.
+		var data: Dictionary = result.data
+		_restore_integer_fields(data, ["sample_rate", "channels", "start_frame", "end_frame", "frame_count"])
+		if op == "wav_clip":
+			_restore_integer_fields(data, ["fade_in_frames", "fade_out_frames"])
+			EditorInterface.get_resource_filesystem().update_file(data.path)
+		else:
+			_restore_integer_fields(data, ["min_loop_frames"])
+			for candidate: Dictionary in data.candidates:
+				_restore_integer_fields(candidate, ["start_frame", "end_frame", "frame_count"])
 	if not ctx.is_expired():
 		ctx.send_deferred(result)
+
+
+static func _restore_integer_fields(data: Dictionary, keys: Array) -> void:
+	for key in keys:
+		data[key] = int(data[key])
 
 
 func quiesce_for_script_swap() -> Dictionary:

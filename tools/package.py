@@ -29,6 +29,7 @@ def build():
             (Path("LICENSE"), ADDON / "LICENSE")
         ]:
             entry = ZipInfo(target.as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
+            entry.create_system = 3  # Store the Unix file mode on every build host.
             entry.external_attr = 0o100644 << 16
             package.writestr(
                 entry, subprocess.check_output(["git", "cat-file", "blob", f"HEAD:{source.as_posix()}"], cwd=ROOT), compress_type=ZIP_DEFLATED

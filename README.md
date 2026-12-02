@@ -38,10 +38,14 @@ custom_manage(op="invoke", params={
 
 Use optional `start_seconds` and `end_seconds` to restrict the search. The worker examines up to 64 MiB of selected PCM and returns up to ten ranked candidates. Lower `seam_error` means closer waveform continuity at the seam. The source-frame interval excludes the end frame. Audition a candidate using your project's import settings and playback rate. Silence, a constant signal, or a range shorter than the requested minimum may yield no candidates. Analysis preserves the WAV and its import settings.
 
+To use a candidate in your game, save the forward-loop settings on the WAV and assign it to an `AudioStreamPlayer`. [Loop import and audition guide](docs/loops.md)
+
 ## Author adaptive music
 
 Use `audio_music_create` to author a score, `audio_music_get` to inspect its stored clips and transitions, and `audio_music_switch` to request a clip change on the current player. [Music authoring reference](docs/music.md)
 
 ## Development
 
-Run `python -m pytest tests` for worker regressions and `python tools/package.py` for the install ZIP. Packaged tests invoke the public editor tools through Godot AI. This addon adapts [WAV editing](https://github.com/hi-godot/godot-ai/pull/1267), [loop analysis](https://github.com/hi-godot/godot-ai/pull/1268), and the advanced authoring portion of [adaptive music](https://github.com/hi-godot/godot-ai/pull/1269). [MIT license](LICENSE)
+Run `python -m pytest tests/test_worker.py tests/test_wav_loop.py tests/test_wav_pcm.py` for worker regressions and `python tools/package.py` for the install ZIP. Native tests invoke the public editor tools through Godot AI, save scenes and inspect playback in a fresh editor. The release workflow downloads the published ZIP and checksum on Windows and Linux, checks its contents against the tag and installs that download for both plugin enable orders. [Native test setup](docs/music.md#run-the-music-acceptance-tests)
+
+This addon adapts [WAV editing](https://github.com/hi-godot/godot-ai/pull/1267), [loop analysis](https://github.com/hi-godot/godot-ai/pull/1268), and the advanced authoring portion of [adaptive music](https://github.com/hi-godot/godot-ai/pull/1269). [MIT license](LICENSE)
